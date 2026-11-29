@@ -2,20 +2,23 @@ package OOPS;
 
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableRowSorter;
-
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class EmployeeGUI extends JFrame {
     private JTextField nameField, ageField, salaryField;
     private JComboBox<String> departmentCombo;
     private JComboBox<String> departmentFilter;
-    private JTable table;
-    private DefaultTableModel tableModel;
     private JTextField searchField;
-    private EmployeeDAO dao = new EmployeeDAO();
+    private JPanel cardsPanel;
+    private JButton deleteBtn;
+    private final EmployeeDAO dao = new EmployeeDAO();
+    private final List<Employee> employees = new ArrayList<>();
+    private int selectedEmployeeId = -1;
+    private JPanel selectedCard;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new EmployeeGUI());
@@ -23,22 +26,24 @@ public class EmployeeGUI extends JFrame {
 
     public EmployeeGUI() {
         setTitle("ZenithHR: Employee Management System");
-        setSize(800, 500);
+        setSize(1000, 650);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(12, 12));
+        getContentPane().setBackground(new Color(244, 247, 251));
         searchField = new JTextField(20);
 
         // --- Header ---
         JLabel title = new JLabel("ZenithHR - Talent Management", JLabel.CENTER);
         title.setFont(new Font("Arial", Font.BOLD, 24));
         title.setOpaque(true);
-        title.setBackground(new Color(41, 128, 185));
+        title.setBackground(new Color(36, 76, 120));
         title.setForeground(Color.WHITE);
-        
+        title.setBorder(BorderFactory.createEmptyBorder(18, 12, 18, 12));
 
         // --- Input Panel ---
         JPanel inputPanel = new JPanel(new GridLayout(5, 2, 10, 10));
         inputPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        inputPanel.setBackground(new Color(244, 247, 251));
         inputPanel.add(new JLabel("Name:"));
         nameField = new JTextField();
         inputPanel.add(nameField);
@@ -53,11 +58,13 @@ public class EmployeeGUI extends JFrame {
         inputPanel.add(departmentCombo);
 
         JButton addBtn = new JButton("Add Employee");
-        addBtn.setBackground(new Color(46, 204, 113));
+        addBtn.setBackground(new Color(39, 130, 91));
+        addBtn.setForeground(Color.WHITE);
         addBtn.addActionListener(e -> handleAddEmployee());
         inputPanel.add(addBtn);
 
-        JPanel topPanel = new JPanel();
+        JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        topPanel.setBackground(new Color(244, 247, 251));
         topPanel.add(new JLabel("Search:"));
         topPanel.add(searchField);
         departmentFilter = new JComboBox<>(new String[]{"All Departments", "HR", "IT", "Sales", "Finance", "Marketing"});
@@ -68,48 +75,26 @@ public class EmployeeGUI extends JFrame {
         northPanel.add(topPanel, BorderLayout.SOUTH);
 
         add(northPanel, BorderLayout.NORTH);
-        
+
         add(inputPanel, BorderLayout.WEST);
 
-        // --- Table Panel ---
-        tableModel = new DefaultTableModel(new String[]{"ID", "Name", "Age", "Salary", "Department"}, 0);
-        table = new JTable(tableModel);
-        add(new JScrollPane(table), BorderLayout.CENTER);
-
-        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
-table.setRowSorter(sorter);
-
-searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-    public void insertUpdate(javax.swing.event.DocumentEvent e) {
-        filter();
-    }
-    public void removeUpdate(javax.swing.event.DocumentEvent e) {
-        filter();
-    }
-    public void changedUpdate(javax.swing.event.DocumentEvent e) {
-        filter();
-    }
-
-    private void filter() {
-        String text = searchField.getText();
-        if (text.trim().length() == 0) {
-            sorter.setRowFilter(null);
-        } else {
-            sorter.setRowFilter(javax.swing.RowFilter.regexFilter("(?i)" + text));
-        }
-    }
-});
-
-tableModel.addRow(new Object[]{1, "John", 25, 5000, "HR"});
-tableModel.addRow(new Object[]{2, "Alice", 30, 6000, "IT"});
-tableModel.addRow(new Object[]{3, "Bob", 28, 4500, "Sales"});
-
+        // --- Employee Cards ---
+        cardsPanel = new JPanel();
+        cardsPanel.setLayout(new BoxLayout(cardsPanel, BoxLayout.Y_AXIS));
+        cardsPanel.setBackground(new Color(244, 247, 251));
+        cardsPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        JScrollPane cardsScrollPane = new JScrollPane(cardsPanel);
+        cardsScrollPane.setBorder(BorderFactory.createEmptyBorder());
+        cardsScrollPane.getViewport().setBackground(new Color(244, 247, 251));
+        add(cardsScrollPane, BorderLayout.CENTER);
 
         // --- Bottom Panel (Actions) ---
-        JPanel actionPanel = new JPanel();
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        actionPanel.setBackground(new Color(244, 247, 251));
         JButton viewBtn = new JButton("Refresh List");
-        JButton deleteBtn = new JButton("Delete Selected");
-        deleteBtn.setBackground(new Color(231, 76, 60));
+        deleteBtn = new JButton("Delete Selected");
+        deleteBtn.setEnabled(false);
+        deleteBtn.setBackground(new Color(183, 56, 56));
         deleteBtn.setForeground(Color.WHITE);
 
         viewBtn.addActionListener(e -> loadData());
@@ -118,6 +103,20 @@ tableModel.addRow(new Object[]{3, "Bob", 28, 4500, "Sales"});
         actionPanel.add(viewBtn);
         actionPanel.add(deleteBtn);
         add(actionPanel, BorderLayout.SOUTH);
+
+        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                renderEmployeeCards();
+            }
+
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                renderEmployeeCards();
+            }
+
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                renderEmployeeCards();
+            }
+        });
 
         departmentFilter.addActionListener(e -> loadData());
         loadData();
@@ -147,25 +146,133 @@ tableModel.addRow(new Object[]{3, "Bob", 28, 4500, "Sales"});
 
     private void loadData() {
         try {
-            tableModel.setRowCount(0);
             String selectedDepartment = (String) departmentFilter.getSelectedItem();
-            List<Employee> list = dao.getEmployeesByDepartment(selectedDepartment == null ? "All Departments" : selectedDepartment);
-            for (Employee e : list) {
-                tableModel.addRow(new Object[]{e.getId(), e.getName(), e.getAge(), e.getSalary(), e.getDepartment()});
-            }
+            employees.clear();
+            employees.addAll(dao.getEmployeesByDepartment(
+                selectedDepartment == null ? "All Departments" : selectedDepartment));
+            renderEmployeeCards();
         } catch (Exception ex) {
+            employees.clear();
+            renderEmployeeCards();
             ex.printStackTrace();
         }
     }
 
+    private void renderEmployeeCards() {
+        if (cardsPanel == null) {
+            return;
+        }
+
+        cardsPanel.removeAll();
+        selectedEmployeeId = -1;
+        selectedCard = null;
+        deleteBtn.setEnabled(false);
+        ButtonGroup selectionGroup = new ButtonGroup();
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
+        int visibleCount = 0;
+
+        for (Employee employee : employees) {
+            if (matchesSearch(employee, query)) {
+                cardsPanel.add(createEmployeeCard(employee, selectionGroup));
+                cardsPanel.add(Box.createVerticalStrut(12));
+                visibleCount++;
+            }
+        }
+
+        if (visibleCount == 0) {
+            JLabel emptyLabel = new JLabel("No employees found.");
+            emptyLabel.setForeground(new Color(103, 116, 132));
+            emptyLabel.setFont(new Font("Arial", Font.PLAIN, 15));
+            emptyLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            cardsPanel.add(emptyLabel);
+        }
+
+        cardsPanel.revalidate();
+        cardsPanel.repaint();
+    }
+
+    private boolean matchesSearch(Employee employee, String query) {
+        if (query.isEmpty()) {
+            return true;
+        }
+
+        String searchableText = employee.getId() + " " + employee.getName() + " "
+            + employee.getAge() + " " + employee.getSalary() + " " + employee.getDepartment();
+        return searchableText.toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    private JPanel createEmployeeCard(Employee employee, ButtonGroup selectionGroup) {
+        JPanel card = new JPanel(new BorderLayout(12, 0));
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(221, 228, 236)),
+            BorderFactory.createEmptyBorder(14, 16, 14, 16)));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setPreferredSize(new Dimension(640, 104));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
+
+        JRadioButton selectButton = new JRadioButton();
+        selectButton.setBackground(Color.WHITE);
+        selectButton.setToolTipText("Select this employee to delete");
+        selectButton.getAccessibleContext().setAccessibleName("Select " + employee.getName());
+        selectionGroup.add(selectButton);
+        selectButton.addActionListener((ActionEvent e) -> {
+            selectedEmployeeId = employee.getId();
+            if (selectedCard != null) {
+                selectedCard.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(221, 228, 236)),
+                    BorderFactory.createEmptyBorder(14, 16, 14, 16)));
+            }
+            selectedCard = card;
+            card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(48, 112, 173), 2),
+                BorderFactory.createEmptyBorder(13, 15, 13, 15)));
+            deleteBtn.setEnabled(true);
+        });
+        card.add(selectButton, BorderLayout.WEST);
+
+        JPanel details = new JPanel(new BorderLayout(4, 8));
+        details.setBackground(Color.WHITE);
+
+        JPanel heading = new JPanel(new BorderLayout(10, 0));
+        heading.setBackground(Color.WHITE);
+        JLabel nameLabel = new JLabel(employee.getName());
+        nameLabel.setFont(new Font("Arial", Font.BOLD, 17));
+        nameLabel.setForeground(new Color(38, 55, 74));
+        JLabel departmentLabel = new JLabel(employee.getDepartment());
+        departmentLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        departmentLabel.setForeground(new Color(36, 92, 145));
+        heading.add(nameLabel, BorderLayout.WEST);
+        heading.add(departmentLabel, BorderLayout.EAST);
+
+        JPanel employeeDetails = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        employeeDetails.setBackground(Color.WHITE);
+        JLabel idLabel = new JLabel("ID " + employee.getId());
+        idLabel.setForeground(new Color(103, 116, 132));
+        JLabel ageLabel = new JLabel("Age: " + employee.getAge());
+        ageLabel.setForeground(new Color(74, 88, 104));
+        JLabel salaryLabel = new JLabel(String.format(Locale.ROOT, "Salary: %.2f", employee.getSalary()));
+        salaryLabel.setForeground(new Color(74, 88, 104));
+        employeeDetails.add(idLabel);
+        employeeDetails.add(Box.createHorizontalStrut(20));
+        employeeDetails.add(ageLabel);
+        employeeDetails.add(Box.createHorizontalStrut(20));
+        employeeDetails.add(salaryLabel);
+
+        details.add(heading, BorderLayout.NORTH);
+        details.add(employeeDetails, BorderLayout.CENTER);
+        card.add(details, BorderLayout.CENTER);
+        return card;
+    }
+
     private void handleDelete() {
-        int row = table.getSelectedRow();
-        if (row != -1) {
-            int id = (int) tableModel.getValueAt(row, 0);
+        if (selectedEmployeeId != -1) {
             try {
-                dao.deleteEmployee(id);
+                dao.deleteEmployee(selectedEmployeeId);
                 loadData();
-            } catch (Exception ex) { ex.printStackTrace(); }
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
         }
     }
 }
