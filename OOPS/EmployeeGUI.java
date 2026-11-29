@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 public class EmployeeGUI extends JFrame {
+    private static final Color DISABLED_BUTTON_BACKGROUND = new Color(203, 210, 218);
+    private static final Color DISABLED_BUTTON_FOREGROUND = new Color(91, 104, 117);
+
     private JTextField nameField, ageField, salaryField;
     private JComboBox<String> departmentCombo;
     private JComboBox<String> departmentFilter;
@@ -58,8 +61,7 @@ public class EmployeeGUI extends JFrame {
         inputPanel.add(departmentCombo);
 
         JButton addBtn = new JButton("Add Employee");
-        addBtn.setBackground(new Color(39, 130, 91));
-        addBtn.setForeground(Color.WHITE);
+        styleActionButton(addBtn, new Color(39, 130, 91), new Color(33, 112, 79), new Color(27, 95, 67));
         addBtn.addActionListener(e -> handleAddEmployee());
         inputPanel.add(addBtn);
 
@@ -92,10 +94,10 @@ public class EmployeeGUI extends JFrame {
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
         actionPanel.setBackground(new Color(244, 247, 251));
         JButton viewBtn = new JButton("Refresh List");
+        styleActionButton(viewBtn, new Color(77, 95, 116), new Color(61, 77, 96), new Color(49, 63, 79));
         deleteBtn = new JButton("Delete Selected");
         deleteBtn.setEnabled(false);
-        deleteBtn.setBackground(new Color(183, 56, 56));
-        deleteBtn.setForeground(Color.WHITE);
+        styleActionButton(deleteBtn, new Color(183, 56, 56), new Color(158, 42, 42), new Color(136, 35, 35));
 
         viewBtn.addActionListener(e -> loadData());
         deleteBtn.addActionListener(e -> handleDelete());
@@ -272,6 +274,36 @@ public class EmployeeGUI extends JFrame {
                 loadData();
             } catch (Exception ex) {
                 ex.printStackTrace();
+            }
+        }
+    }
+
+    private static void styleActionButton(JButton button, Color baseColor, Color hoverColor, Color pressedColor) {
+        button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setRolloverEnabled(true);
+        button.setFont(button.getFont().deriveFont(Font.BOLD, 14f));
+        button.setMargin(new Insets(10, 16, 10, 16));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.getModel().addChangeListener(event ->
+            updateActionButtonColor(button, baseColor, hoverColor, pressedColor));
+        updateActionButtonColor(button, baseColor, hoverColor, pressedColor);
+    }
+
+    private static void updateActionButtonColor(
+        JButton button, Color baseColor, Color hoverColor, Color pressedColor) {
+        ButtonModel model = button.getModel();
+        if (!button.isEnabled()) {
+            button.setBackground(DISABLED_BUTTON_BACKGROUND);
+            button.setForeground(DISABLED_BUTTON_FOREGROUND);
+        } else {
+            button.setForeground(Color.WHITE);
+            if (model.isPressed() && model.isArmed()) {
+                button.setBackground(pressedColor);
+            } else if (model.isRollover()) {
+                button.setBackground(hoverColor);
+            } else {
+                button.setBackground(baseColor);
             }
         }
     }
